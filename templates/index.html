@@ -1,0 +1,469 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>LeafAI - Universal Leaf Identification</title>
+    <style>
+        * { margin: 0; padding: 0; box-sizing: border-box; }
+        body {
+            font-family: 'Segoe UI', system-ui, -apple-system, sans-serif;
+            background: #0f1117;
+            color: #e4e4e7;
+            min-height: 100vh;
+        }
+
+        .header {
+            background: linear-gradient(135deg, #065f46 0%, #064e3b 50%, #022c22 100%);
+            padding: 24px 40px;
+            border-bottom: 1px solid #10b981;
+        }
+        .header h1 { font-size: 28px; font-weight: 700; color: #ecfdf5; }
+        .header p { color: #a7f3d0; margin-top: 4px; font-size: 14px; }
+        .badge { display: inline-block; background: #10b981; color: #022c22; font-size: 11px; font-weight: 700; padding: 2px 8px; border-radius: 10px; margin-left: 8px; vertical-align: middle; }
+
+        .main { max-width: 1400px; margin: 0 auto; padding: 30px 40px; }
+
+        .upload-section { display: flex; gap: 24px; margin-bottom: 30px; }
+
+        .upload-box {
+            flex: 1; border: 2px dashed #374151; border-radius: 16px; padding: 40px;
+            text-align: center; cursor: pointer; transition: all 0.3s; background: #1a1b23;
+            position: relative; overflow: hidden; min-height: 250px;
+            display: flex; align-items: center; justify-content: center;
+        }
+        .upload-box:hover { border-color: #10b981; background: #1e2030; }
+        .upload-box.dragover { border-color: #10b981; background: #0d3320; }
+        .upload-box.has-image { padding: 8px; border-style: solid; border-color: #10b981; }
+        .upload-box .placeholder { pointer-events: none; }
+        .upload-box .placeholder .icon { font-size: 48px; margin-bottom: 12px; }
+        .upload-box .placeholder h3 { font-size: 18px; color: #d1d5db; margin-bottom: 6px; }
+        .upload-box .placeholder p { color: #6b7280; font-size: 13px; }
+        .upload-box img { max-width: 100%; max-height: 350px; object-fit: contain; display: block; margin: auto; }
+        #fileInput { display: none; }
+
+        .sidebar { width: 320px; flex-shrink: 0; }
+
+        .btn {
+            display: inline-flex; align-items: center; justify-content: center; gap: 8px;
+            padding: 14px 28px; border: none; border-radius: 12px; font-size: 16px;
+            font-weight: 600; cursor: pointer; transition: all 0.2s; width: 100%;
+        }
+        .btn-primary { background: linear-gradient(135deg, #059669, #10b981); color: white; }
+        .btn-primary:hover { background: linear-gradient(135deg, #047857, #059669); transform: translateY(-1px); }
+        .btn-primary:disabled { opacity: 0.5; cursor: not-allowed; transform: none; }
+        .btn-secondary { background: #1f2937; color: #d1d5db; border: 1px solid #374151; }
+        .btn-secondary:hover { background: #374151; }
+
+        .samples-title { font-size: 13px; color: #9ca3af; margin: 20px 0 10px; text-transform: uppercase; letter-spacing: 1px; }
+        .sample-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; }
+        .sample-thumb {
+            aspect-ratio: 1; border-radius: 8px; overflow: hidden; cursor: pointer;
+            border: 2px solid #374151; transition: all 0.2s;
+        }
+        .sample-thumb:hover { border-color: #10b981; transform: scale(1.05); }
+        .sample-thumb img { width: 100%; height: 100%; object-fit: cover; }
+
+        .info-card {
+            background: #1a1b23; border: 1px solid #374151; border-radius: 12px;
+            padding: 16px; margin-top: 16px;
+        }
+        .info-card h4 { color: #10b981; font-size: 13px; text-transform: uppercase; letter-spacing: 1px; margin-bottom: 10px; }
+        .info-card p { color: #9ca3af; font-size: 13px; line-height: 1.5; }
+
+        /* Loading */
+        .loading-overlay {
+            display: none; position: fixed; inset: 0; background: rgba(0,0,0,0.8);
+            z-index: 1000; align-items: center; justify-content: center;
+            flex-direction: column; gap: 20px;
+        }
+        .loading-overlay.active { display: flex; }
+        .spinner { width: 50px; height: 50px; border: 4px solid #374151; border-top-color: #10b981; border-radius: 50%; animation: spin 1s linear infinite; }
+        @keyframes spin { to { transform: rotate(360deg); } }
+        .loading-text { font-size: 16px; color: #d1d5db; }
+        .loading-steps { text-align: center; }
+        .loading-steps .step { color: #6b7280; font-size: 13px; margin: 4px 0; transition: all 0.3s; }
+        .loading-steps .step.active { color: #10b981; font-weight: 600; }
+        .loading-steps .step.done { color: #6b7280; }
+
+        /* Results */
+        .results-section { display: none; }
+        .results-section.active { display: block; }
+        .results-header { display: flex; align-items: center; justify-content: space-between; margin-bottom: 20px; }
+        .results-header h2 { font-size: 22px; color: #ecfdf5; }
+
+        .stats-bar { display: grid; grid-template-columns: repeat(4, 1fr); gap: 16px; margin-bottom: 24px; }
+        .stat-card { background: #1a1b23; border: 1px solid #374151; border-radius: 12px; padding: 16px 20px; text-align: center; }
+        .stat-card .value { font-size: 28px; font-weight: 700; color: #10b981; }
+        .stat-card .label { font-size: 12px; color: #9ca3af; margin-top: 4px; text-transform: uppercase; letter-spacing: 0.5px; }
+
+        /* Species summary */
+        .species-summary {
+            background: #1a1b23; border: 1px solid #374151; border-radius: 12px;
+            padding: 16px 20px; margin-bottom: 24px;
+        }
+        .species-summary h3 { font-size: 14px; color: #9ca3af; text-transform: uppercase; letter-spacing: 1px; margin-bottom: 12px; }
+        .species-tags { display: flex; flex-wrap: wrap; gap: 8px; }
+        .species-tag {
+            background: #064e3b; color: #a7f3d0; padding: 6px 14px; border-radius: 20px;
+            font-size: 14px; font-weight: 500;
+        }
+
+        /* Image tabs */
+        .image-tabs { display: flex; gap: 4px; margin-bottom: 16px; background: #1a1b23; padding: 4px; border-radius: 10px; width: fit-content; }
+        .tab-btn { padding: 8px 16px; border: none; background: transparent; color: #9ca3af; border-radius: 8px; cursor: pointer; font-size: 13px; font-weight: 500; transition: all 0.2s; }
+        .tab-btn.active { background: #10b981; color: white; }
+        .tab-btn:hover:not(.active) { color: #d1d5db; }
+
+        .result-view { display: none; }
+        .result-view.active { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; margin-bottom: 24px; }
+        .result-view.single { grid-template-columns: 1fr; }
+
+        .result-img-box { background: #1a1b23; border: 1px solid #374151; border-radius: 12px; overflow: hidden; }
+        .result-img-box img { width: 100%; height: auto; display: block; }
+        .result-img-box .img-label { padding: 10px 16px; font-size: 13px; color: #9ca3af; border-top: 1px solid #374151; text-align: center; }
+
+        /* Leaf cards */
+        .leaf-results { margin-top: 24px; }
+        .leaf-results h3 { font-size: 18px; margin-bottom: 16px; color: #d1d5db; }
+        .leaf-cards { display: grid; grid-template-columns: repeat(auto-fill, minmax(320px, 1fr)); gap: 16px; }
+
+        .leaf-card {
+            background: #1a1b23; border: 1px solid #374151; border-radius: 12px;
+            padding: 20px; border-left: 4px solid #10b981;
+        }
+        .leaf-card .leaf-header { display: flex; justify-content: space-between; align-items: center; margin-bottom: 12px; }
+        .leaf-card .leaf-id { background: #064e3b; color: #a7f3d0; padding: 4px 12px; border-radius: 20px; font-size: 12px; font-weight: 600; }
+        .leaf-card .species-name { font-size: 18px; font-weight: 600; color: #ecfdf5; margin-bottom: 4px; }
+        .leaf-card .sci-name { font-size: 12px; color: #6b7280; font-style: italic; margin-bottom: 10px; }
+        .leaf-card .confidence-bar { height: 6px; background: #374151; border-radius: 3px; overflow: hidden; margin: 8px 0; }
+        .leaf-card .confidence-fill { height: 100%; background: linear-gradient(90deg, #059669, #10b981); border-radius: 3px; }
+        .leaf-card .meta { display: flex; justify-content: space-between; font-size: 13px; color: #9ca3af; margin-top: 8px; }
+        .leaf-card .alt-predictions { margin-top: 12px; padding-top: 12px; border-top: 1px solid #374151; }
+        .leaf-card .alt-predictions .alt-title { font-size: 11px; color: #6b7280; text-transform: uppercase; margin-bottom: 6px; }
+        .leaf-card .alt-item { display: flex; justify-content: space-between; font-size: 13px; color: #9ca3af; padding: 2px 0; }
+
+        /* Pipeline */
+        .pipeline-section { background: #1a1b23; border: 1px solid #374151; border-radius: 16px; padding: 24px; margin-top: 30px; }
+        .pipeline-section h3 { font-size: 14px; color: #6b7280; margin-bottom: 20px; text-transform: uppercase; letter-spacing: 1px; text-align: center; }
+        .pipeline-steps { display: flex; align-items: center; justify-content: center; gap: 12px; flex-wrap: wrap; }
+        .pipeline-step { text-align: center; padding: 14px 20px; background: #0f1117; border-radius: 12px; border: 1px solid #374151; min-width: 140px; }
+        .pipeline-step .step-icon { font-size: 24px; margin-bottom: 6px; }
+        .pipeline-step .step-name { font-size: 13px; font-weight: 600; color: #d1d5db; }
+        .pipeline-step .step-tech { font-size: 10px; color: #6b7280; margin-top: 2px; }
+        .pipeline-step.done { border-color: #10b981; }
+        .pipeline-step.done .step-name { color: #10b981; }
+        .pipeline-arrow { color: #374151; font-size: 20px; }
+
+        @media (max-width: 768px) {
+            .main { padding: 16px; }
+            .upload-section { flex-direction: column; }
+            .sidebar { width: 100%; }
+            .stats-bar { grid-template-columns: repeat(2, 1fr); }
+            .result-view.active { grid-template-columns: 1fr; }
+            .header { padding: 16px 20px; }
+        }
+    </style>
+</head>
+<body>
+
+<div class="header">
+    <h1>LeafAI <span class="badge">UNIVERSAL</span></h1>
+    <p>Identify any leaf species from any image — powered by DeepLabv3 + CLIP zero-shot AI</p>
+</div>
+
+<div class="main">
+    <div class="upload-section">
+        <div class="upload-box" id="uploadBox">
+            <div class="placeholder" id="placeholder">
+                <div class="icon">&#127811;</div>
+                <h3>Drop any leaf image here</h3>
+                <p>Works with ANY leaf species &middot; PNG, JPG, WEBP up to 16MB</p>
+            </div>
+            <img id="previewImg" style="display:none;" />
+        </div>
+        <input type="file" id="fileInput" accept="image/*" />
+
+        <div class="sidebar">
+            <button class="btn btn-primary" id="analyzeBtn" disabled>Identify Leaves</button>
+
+            <div class="samples-title">Sample images</div>
+            <div class="sample-grid" id="sampleGrid"></div>
+
+            <div class="info-card">
+                <h4>How it works</h4>
+                <p>
+                    <strong>1. Segmentation</strong> — DeepLabv3 + color analysis separates leaves from background<br><br>
+                    <strong>2. Instance Separation</strong> — Edge detection + watershed splits overlapping leaves<br><br>
+                    <strong>3. Identification</strong> — CLIP AI identifies each leaf from 60+ species — no training needed for new species
+                </p>
+            </div>
+        </div>
+    </div>
+
+    <!-- Pipeline -->
+    <div class="pipeline-section">
+        <h3>Processing Pipeline</h3>
+        <div class="pipeline-steps">
+            <div class="pipeline-step" id="step1">
+                <div class="step-icon">&#128248;</div>
+                <div class="step-name">Input</div>
+                <div class="step-tech">Any leaf image</div>
+            </div>
+            <div class="pipeline-arrow">&#10230;</div>
+            <div class="pipeline-step" id="step2">
+                <div class="step-icon">&#129513;</div>
+                <div class="step-name">Segment</div>
+                <div class="step-tech">DeepLabv3 + Color</div>
+            </div>
+            <div class="pipeline-arrow">&#10230;</div>
+            <div class="pipeline-step" id="step3">
+                <div class="step-icon">&#128270;</div>
+                <div class="step-name">Separate</div>
+                <div class="step-tech">Edge + Watershed</div>
+            </div>
+            <div class="pipeline-arrow">&#10230;</div>
+            <div class="pipeline-step" id="step4">
+                <div class="step-icon">&#127793;</div>
+                <div class="step-name">Identify</div>
+                <div class="step-tech">CLIP Zero-Shot AI</div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Results -->
+    <div class="results-section" id="resultsSection">
+        <div class="results-header">
+            <h2>Analysis Results</h2>
+            <button class="btn btn-secondary" onclick="resetUI()" style="width:auto; padding:10px 20px; font-size:14px;">New Analysis</button>
+        </div>
+
+        <div class="stats-bar">
+            <div class="stat-card"><div class="value" id="statLeaves">0</div><div class="label">Leaves Found</div></div>
+            <div class="stat-card"><div class="value" id="statSpecies">0</div><div class="label">Species Identified</div></div>
+            <div class="stat-card"><div class="value" id="statCoverage">0%</div><div class="label">Leaf Coverage</div></div>
+            <div class="stat-card"><div class="value" id="statSize">-</div><div class="label">Image Size</div></div>
+        </div>
+
+        <div class="species-summary" id="speciesSummary" style="display:none;">
+            <h3>Species Found</h3>
+            <div class="species-tags" id="speciesTags"></div>
+        </div>
+
+        <div class="image-tabs">
+            <button class="tab-btn active" data-view="compare">Compare</button>
+            <button class="tab-btn" data-view="result">Detection</button>
+            <button class="tab-btn" data-view="instances">Instances</button>
+            <button class="tab-btn" data-view="mask">Segmentation</button>
+            <button class="tab-btn" data-view="heatmap">Heatmap</button>
+        </div>
+
+        <div id="imageViews">
+            <div class="result-view active" id="view-compare">
+                <div class="result-img-box"><img id="imgOriginal" /><div class="img-label">Original Image</div></div>
+                <div class="result-img-box"><img id="imgResult" /><div class="img-label">Identified Leaves</div></div>
+            </div>
+            <div class="result-view single" id="view-result">
+                <div class="result-img-box"><img id="imgResult2" /><div class="img-label">Detection Result</div></div>
+            </div>
+            <div class="result-view single" id="view-instances">
+                <div class="result-img-box"><img id="imgInstances" /><div class="img-label">Individual Leaf Instances (each color = separate leaf)</div></div>
+            </div>
+            <div class="result-view single" id="view-mask">
+                <div class="result-img-box"><img id="imgMask" /><div class="img-label">Segmentation Mask</div></div>
+            </div>
+            <div class="result-view single" id="view-heatmap">
+                <div class="result-img-box"><img id="imgHeatmap" /><div class="img-label">Segmentation Heatmap</div></div>
+            </div>
+        </div>
+
+        <div class="leaf-results">
+            <h3 id="leafResultsTitle">Identified Leaves</h3>
+            <div class="leaf-cards" id="leafCards"></div>
+        </div>
+    </div>
+</div>
+
+<!-- Loading -->
+<div class="loading-overlay" id="loadingOverlay">
+    <div class="spinner"></div>
+    <div class="loading-text">Analyzing leaves...</div>
+    <div class="loading-steps">
+        <div class="step" id="ls1">Preprocessing image...</div>
+        <div class="step" id="ls2">Segmenting leaf regions...</div>
+        <div class="step" id="ls3">Separating individual leaves...</div>
+        <div class="step" id="ls4">Identifying species with CLIP AI...</div>
+    </div>
+</div>
+
+<script>
+const uploadBox = document.getElementById('uploadBox');
+const fileInput = document.getElementById('fileInput');
+const previewImg = document.getElementById('previewImg');
+const placeholder = document.getElementById('placeholder');
+const analyzeBtn = document.getElementById('analyzeBtn');
+const loadingOverlay = document.getElementById('loadingOverlay');
+let selectedFile = null;
+
+uploadBox.addEventListener('click', () => fileInput.click());
+fileInput.addEventListener('change', (e) => { if (e.target.files.length > 0) setImage(e.target.files[0]); });
+uploadBox.addEventListener('dragover', (e) => { e.preventDefault(); uploadBox.classList.add('dragover'); });
+uploadBox.addEventListener('dragleave', () => uploadBox.classList.remove('dragover'));
+uploadBox.addEventListener('drop', (e) => {
+    e.preventDefault(); uploadBox.classList.remove('dragover');
+    if (e.dataTransfer.files.length > 0) setImage(e.dataTransfer.files[0]);
+});
+
+function setImage(file) {
+    selectedFile = file;
+    const reader = new FileReader();
+    reader.onload = (e) => {
+        previewImg.src = e.target.result;
+        previewImg.style.display = 'block';
+        placeholder.style.display = 'none';
+        uploadBox.classList.add('has-image');
+        analyzeBtn.disabled = false;
+    };
+    reader.readAsDataURL(file);
+}
+
+fetch('/api/samples').then(r => r.json()).then(data => {
+    const grid = document.getElementById('sampleGrid');
+    data.samples.forEach(s => {
+        const div = document.createElement('div');
+        div.className = 'sample-thumb';
+        div.innerHTML = `<img src="/sample/${s}" />`;
+        div.addEventListener('click', () => {
+            fetch(`/sample/${s}`).then(r => r.blob()).then(blob => {
+                setImage(new File([blob], s, { type: 'image/png' }));
+            });
+        });
+        grid.appendChild(div);
+    });
+});
+
+analyzeBtn.addEventListener('click', () => {
+    if (!selectedFile) return;
+    loadingOverlay.classList.add('active');
+    document.querySelectorAll('.loading-steps .step').forEach(s => s.classList.remove('active', 'done'));
+    document.querySelectorAll('.pipeline-step').forEach(s => s.classList.remove('done'));
+
+    const timers = [
+        setTimeout(() => { document.getElementById('ls1').classList.add('active'); document.getElementById('step1').classList.add('done'); }, 200),
+        setTimeout(() => { document.getElementById('ls1').classList.replace('active','done'); document.getElementById('ls2').classList.add('active'); document.getElementById('step2').classList.add('done'); }, 1500),
+        setTimeout(() => { document.getElementById('ls2').classList.replace('active','done'); document.getElementById('ls3').classList.add('active'); document.getElementById('step3').classList.add('done'); }, 3000),
+        setTimeout(() => { document.getElementById('ls3').classList.replace('active','done'); document.getElementById('ls4').classList.add('active'); }, 5000),
+    ];
+
+    const formData = new FormData();
+    formData.append('image', selectedFile);
+
+    fetch('/analyze', { method: 'POST', body: formData })
+        .then(r => r.json())
+        .then(data => {
+            timers.forEach(clearTimeout);
+            loadingOverlay.classList.remove('active');
+            document.querySelectorAll('.pipeline-step').forEach(s => s.classList.add('done'));
+            if (data.error) { alert('Error: ' + data.error); return; }
+            showResults(data);
+        })
+        .catch(err => { timers.forEach(clearTimeout); loadingOverlay.classList.remove('active'); alert('Error: ' + err.message); });
+});
+
+function showResults(data) {
+    const section = document.getElementById('resultsSection');
+    section.classList.add('active');
+    section.scrollIntoView({ behavior: 'smooth' });
+
+    document.getElementById('statLeaves').textContent = data.num_leaves;
+    document.getElementById('statSpecies').textContent = data.unique_species.length;
+    document.getElementById('statCoverage').textContent = data.leaf_coverage + '%';
+    document.getElementById('statSize').textContent = data.image_size.width + 'x' + data.image_size.height;
+
+    // Species tags
+    const tagsDiv = document.getElementById('speciesTags');
+    const summaryDiv = document.getElementById('speciesSummary');
+    tagsDiv.innerHTML = '';
+    if (data.unique_species.length > 0) {
+        summaryDiv.style.display = 'block';
+        data.unique_species.forEach(s => {
+            const tag = document.createElement('span');
+            tag.className = 'species-tag';
+            tag.textContent = s;
+            tagsDiv.appendChild(tag);
+        });
+    }
+
+    // Images
+    document.getElementById('imgOriginal').src = data.images.original;
+    document.getElementById('imgResult').src = data.images.result;
+    document.getElementById('imgResult2').src = data.images.result;
+    document.getElementById('imgInstances').src = data.images.instances;
+    document.getElementById('imgMask').src = data.images.mask;
+    document.getElementById('imgHeatmap').src = data.images.heatmap;
+
+    // Leaf cards
+    const container = document.getElementById('leafCards');
+    container.innerHTML = '';
+    document.getElementById('leafResultsTitle').textContent = `Identified Leaves (${data.num_leaves})`;
+
+    data.leaves.forEach(leaf => {
+        const pct = Math.round(leaf.confidence * 100);
+        const card = document.createElement('div');
+        card.className = 'leaf-card';
+
+        let altHtml = '';
+        if (leaf.top_3 && leaf.top_3.length > 1) {
+            altHtml = `<div class="alt-predictions">
+                <div class="alt-title">Other possibilities</div>
+                ${leaf.top_3.slice(1).map(a => `<div class="alt-item"><span>${a.name}</span><span>${Math.round(a.confidence*100)}%</span></div>`).join('')}
+            </div>`;
+        }
+
+        card.innerHTML = `
+            <div class="leaf-header">
+                <span class="leaf-id">Leaf #${leaf.id}</span>
+                <span style="color:#10b981; font-weight:700; font-size:18px;">${pct}%</span>
+            </div>
+            <div class="species-name">${leaf.display_name}</div>
+            <div class="sci-name">${leaf.species}</div>
+            <div class="confidence-bar"><div class="confidence-fill" style="width:${pct}%"></div></div>
+            <div class="meta">
+                <span>Area: ${leaf.area_px.toLocaleString()} px</span>
+                <span>Position: (${leaf.bbox.x}, ${leaf.bbox.y})</span>
+            </div>
+            ${altHtml}
+        `;
+        container.appendChild(card);
+    });
+
+    if (data.num_leaves === 0) {
+        container.innerHTML = '<p style="color:#9ca3af; padding:20px;">No individual leaves could be separated. Try an image with clearer leaf boundaries.</p>';
+    }
+}
+
+// Tab switching
+document.querySelectorAll('.tab-btn').forEach(btn => {
+    btn.addEventListener('click', () => {
+        document.querySelectorAll('.tab-btn').forEach(b => b.classList.remove('active'));
+        btn.classList.add('active');
+        document.querySelectorAll('.result-view').forEach(v => v.classList.remove('active'));
+        document.getElementById('view-' + btn.dataset.view).classList.add('active');
+    });
+});
+
+function resetUI() {
+    selectedFile = null;
+    previewImg.style.display = 'none';
+    placeholder.style.display = 'block';
+    uploadBox.classList.remove('has-image');
+    analyzeBtn.disabled = true;
+    document.getElementById('resultsSection').classList.remove('active');
+    document.getElementById('speciesSummary').style.display = 'none';
+    document.querySelectorAll('.pipeline-step').forEach(s => s.classList.remove('done'));
+    fileInput.value = '';
+    window.scrollTo({ top: 0, behavior: 'smooth' });
+}
+</script>
+</body>
+</html>
