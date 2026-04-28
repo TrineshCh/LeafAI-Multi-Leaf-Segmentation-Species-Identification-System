@@ -196,7 +196,7 @@ This project is licensed under the MIT License - see the LICENSE file for detail
 ## 📞 Contact
 
 **Author**: Trinesh Ch
-**Email**: trinesh@example.com
+**Email**: trinesh7@gmail.com
 **GitHub**: [@TrineshCh](https://github.com/TrineshCh)
 
 ## 🐛 Issues
